@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pump Pilot</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Supabase client (v2) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand-line">Lift smarter, <span>Progress faster.</span> – Rvavs</div>
+
+    <!-- Auth area (anon + authed states) -->
+    <div id="authArea" class="auth-inline">
+      <div class="anon">
+        <input id="authEmail" type="email" placeholder="email" />
+        <input id="authPass" type="password" placeholder="password" />
+        <button id="btnSignIn" class="btn primary">Sign in</button>
+        <button id="btnSignUp" class="btn ghost">Sign up</button>
+      </div>
+      <div class="authed hidden">
+        <span id="userEmail" class="muted" style="margin-right:8px;"></span>
+        <button id="btnSignOut" class="btn">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- Left rail -->
+    <aside class="left-rail">
+      <div class="rail-brand">
+        <img src="./logo-pump-pilot.png" alt="Pump Pilot" />
+        <strong>Pump Pilot</strong>
+      </div>
+
+      <nav class="rail-nav">
+        <button class="rail-btn" data-view="dashboard">Dashboard</button>
+        <button class="rail-btn" data-view="training">Training</button>
+        <button class="rail-btn" data-view="mesocycles">Mesocycles</button>
+        <button class="rail-btn" data-view="exercises">Exercises</button>
+        <button class="rail-btn" data-view="checkins">Check-ins</button>
+        <button class="rail-btn" data-view="nutrition">Nutrition</button>
+        <button class="rail-btn" data-view="recovery">Recovery</button>
+        <button class="rail-btn" data-view="progress">Progress</button>
+        <button class="rail-btn" data-view="settings">Settings</button>
+      </nav>
+    </aside>
+
+    <!-- Main column -->
+    <main class="main">
+
+      <!-- Always-visible: Today’s plan (now date-aware) -->
+      <section id="todays-plan" class="card plan">
+        <div class="plan-row">
+          <div class="row-inline">
+            <button id="planPrev" class="btn small">◀</button>
+            <input id="planDate" type="date" />
+            <button id="planNext" class="btn small">▶</button>
+            <button id="planToday" class="btn small">Today</button>
+          </div>
+          <div class="chip-row">
+            <button class="chip" data-intensity="low">Low</button>
+            <button class="chip chip--active" data-intensity="medium">Medium</button>
+            <button class="chip" data-intensity="high">High</button>
+          </div>
+        </div>
+
+        <div class="plan-grid plan-grid--wide">
+          <div class="plan-item">
+            <label>Mesocycle Day</label>
+            <select id="planDaySelect"></select>
+          </div>
+
+          <div class="plan-item">
+            <label>Workout</label>
+            <div id="planWorkout" class="plan-val">—</div>
+          </div>
+
+          <div class="plan-item">
+            <label>Macro Profile</label>
+            <div class="chip-row" id="macroChips">
+              <button class="chip chip--toggle" data-macro="low">Low</button>
+              <button class="chip chip--toggle active" data-macro="medium">Medium</button>
+              <button class="chip chip--toggle" data-macro="high">High</button>
+            </div>
+          </div>
+
+          <div class="plan-item">
+            <label>Macros</label>
+            <div id="planMacros" class="plan-val">P180 • C280 • F60</div>
+          </div>
+
+          <div class="plan-item">
+            <label>Calories</label>
+            <div class="calbar">
+              <div class="calbar__fill" id="calFill" style="width:40%"></div>
+              <div class="calbar__label" id="calLabel">~ 2,200 kcal</div>
+            </div>
+          </div>
+
+          <div class="plan-item">
+            <label>Bodyweight</label>
+            <div id="planBW" class="plan-val">—</div>
+          </div>
+
+          <div class="plan-quick">
+            <button class="btn small" id="btnStartWorkout">Start workout</button>
+            <button class="btn small" id="btnAddBW">Add BW</button>
+            <button class="btn small" id="btnLogMeal">Log meal</button>
+            <button class="btn small" id="btnEditMacros">Edit macros</button>
+            <button class="btn small" id="btnGoCheckins">Photos</button>
+          </div>
+        </div>
+
+        <!-- Photos for selected date -->
+        <div class="plan-photos">
+          <div class="plan-photos__col">
+            <h5>Fasted</h5>
+            <div id="planPhotosFasted" class="plan-photos__grid"></div>
+          </div>
+          <div class="plan-photos__col">
+            <h5>Post-pump</h5>
+            <div id="planPhotosPump" class="plan-photos__grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEWS (only one visible at a time) -->
+      <section id="view-dashboard" class="view card">
+        <h3>Overview</h3>
+
+        <div class="grid-2">
+          <div class="card inner">
+            <h4>Today</h4>
+            <div class="row">
+              <label>Date</label>
+              <input id="todayDate" type="date" />
+            </div>
+            <div class="row">
+              <label>Planned Day</label>
+              <input id="plannedDay" type="text" placeholder="e.g., Push A" />
+            </div>
+            <button id="btnStartLog" class="btn">Start / Log</button>
+          </div>
+
+          <div class="card inner">
+            <h4>Photos</h4>
+            <div class="row">
+              <input id="photoInputDashboard" type="file" />
+              <button class="btn small" id="btnUploadDashboard">Upload</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card inner">
+          <h4>Bodyweight (last 30 days)</h4>
+          <canvas id="bwChartDash" height="220"></canvas>
+        </div>
+      </section>
+
+      <!-- TRAINING -->
+      <section id="view-training" class="view card hidden">
+        <h3>Training — Session Builder</h3>
+
+        <div class="card inner timer">
+          <div class="timer-display"><span id="timerMM">01</span>:<span id="timerSS">30</span></div>
+          <div class="timer-controls">
+            <button class="btn small" data-timer="60">60s</button>
+            <button class="btn small" data-timer="90">90s</button>
+            <button class="btn small" data-timer="120">120s</button>
+            <button class="btn small" id="timerStart">Start</button>
+            <button class="btn small" id="timerPause">Pause</button>
+            <button class="btn small" id="timerReset">Reset</button>
+          </div>
+          <div class="muted">Tip: mark a set <strong>Done</strong> to auto-start the rest timer.</div>
+        </div>
+
+        <div class="card inner">
+          <div class="grid-3">
+            <div class="field">
+              <label>Date</label>
+              <input id="sessDate" type="date" />
+            </div>
+            <div class="field">
+              <label>Day</label>
+              <select id="sessDay"></select>
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <div class="row-inline">
+                <button id="btnLoadFromDay" class="btn small">Load from day</button>
+                <button id="btnAddMovement" class="btn small">Add exercise</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sessionMovements"></div>
+
+        <div class="row-end">
+          <button id="btnSaveSession" class="btn primary">Save session</button>
+        </div>
+      </section>
+
+      <!-- MESOCYCLES -->
+      <section id="view-mesocycles" class="view card hidden">
+        <h3>Mesocycles</h3>
+
+        <div class="grid-2">
+          <div class="card inner">
+            <h4>Custom day names</h4>
+            <div class="row">
+              <label for="mesoNewDay">New day</label>
+              <input id="mesoNewDay" type="text" placeholder="e.g., Push A, Back + Hinge, Legs B" />
+            </div>
+            <button id="btnMesoAdd" class="btn">Add Day</button>
+
+            <ul id="mesoList" class="list-days"></ul>
+
+            <div class="row">
+              <button id="btnMesoClear" class="btn ghost small">Clear All</button>
+            </div>
+          </div>
+
+          <div class="card inner">
+            <h4>Configure day</h4>
+            <div class="row">
+              <label>Selected</label>
+              <select id="mesoSelect"></select>
+            </div>
+
+            <div class="grid-3">
+              <input id="mesoAddSearch" type="text" placeholder="Search exercise…" />
+              <select id="mesoAddMuscle"></select>
+              <select id="mesoAddEquip"></select>
+            </div>
+
+            <div class="row">
+              <button id="btnMesoAddExercise" class="btn small">Add exercise to day</button>
+              <button id="btnMesoLoadToTraining" class="btn small">Load to Training</button>
+            </div>
+
+            <ul id="mesoDayExercises" class="list-days"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXERCISES -->
+      <section id="view-exercises" class="view card hidden">
+        <h3>Exercises</h3>
+
+        <div class="card inner">
+          <h4>Find exercises</h4>
+          <div class="grid-3">
+            <input id="exSearch" type="text" placeholder="Search name or cue…" />
+            <select id="exMuscle"></select>
+            <select id="exEquip"></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card inner">
+            <div id="exResults" class="ex-grid"></div>
+          </div>
+
+          <div class="card inner">
+            <div id="exDetail" class="ex-detail empty">Select an exercise to see cues and video.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHECK-INS -->
+      <section id="view-checkins" class="view card hidden">
+        <h3 class="accent-head">Check-ins</h3>
+
+        <div class="grid-2">
+          <!-- Left: form -->
+          <div class="card inner">
+            <h4>New check-in</h4>
+            <div class="grid-3">
+              <div class="field">
+                <label>Date</label>
+                <input id="ciDate" type="date" />
+              </div>
+              <div class="field">
+                <label>Mesocycle day</label>
+                <select id="ciDay"></select>
+              </div>
+              <div class="field">
+                <label>Intensity</label>
+                <div class="chip-row">
+                  <button class="chip" data-ci-intensity="low">Low</button>
+                  <button class="chip chip--active" data-ci-intensity="medium">Medium</button>
+                  <button class="chip" data-ci-intensity="high">High</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <label>BW (fasted)</label>
+              <input id="ciBW" type="number" step="0.1" placeholder="e.g., 174.2" />
+            </div>
+
+            <div class="pose-block">
+              <h4>Fasted poses</h4>
+              <div id="poseFasted" class="pose-grid"></div>
+            </div>
+
+            <div class="pose-block">
+              <h4>Post-pump poses</h4>
+              <div id="posePump" class="pose-grid"></div>
+            </div>
+
+            <div class="row-end">
+              <button id="btnSaveCheckin" class="btn primary">Save check-in</button>
+            </div>
+          </div>
+
+          <!-- Right: history / compare -->
+          <div class="card inner">
+            <h4>History</h4>
+            <div class="grid-3">
+              <select id="histDayFilter"></select>
+              <select id="histIntFilter">
+                <option value="">All intensities</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+              <div class="row-inline">
+                <button id="histPrev" class="btn small">Prev</button>
+                <button id="histNext" class="btn small">Next</button>
+              </div>
+            </div>
+
+            <ul id="checkinList" class="list-days" style="margin-top:10px;"></ul>
+
+            <div class="card inner">
+              <h4>Compare (up to 4)</h4>
+              <div id="compareGrid" class="compare-grid"></div>
+
+              <div class="row-inline compare-controls">
+                <button id="cmpZoomOut" class="btn small">−</button>
+                <input id="cmpZoomRange" type="range" min="1" max="3" step="0.1" value="1" />
+                <button id="cmpZoomIn" class="btn small">+</button>
+                <button id="cmpZoomReset" class="btn small">Reset</button>
+              </div>
+
+              <div id="compareStage" class="compare-stage"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROGRESS -->
+      <section id="view-progress" class="view card hidden">
+        <h3>Progress</h3>
+
+        <div class="grid-2">
+          <div class="card inner">
+            <h4>Training Volume (by session)</h4>
+            <canvas id="volChart" height="220"></canvas>
+          </div>
+          <div class="card inner">
+            <h4>Bodyweight (last 30 days)</h4>
+            <canvas id="bwChartProg" height="220"></canvas>
+          </div>
+        </div>
+
+        <div class="card inner">
+          <h4>Personal Records (estimated 1RM)</h4>
+          <ul id="prList" class="bullets"></ul>
+        </div>
+      </section>
+
+      <!-- NUTRITION -->
+      <section id="view-nutrition" class="view card hidden">
+        <h3>Nutrition</h3>
+
+        <div class="card inner">
+          <h4>Macros for date</h4>
+          <div class="grid-3">
+            <input id="nutriDate" type="date" />
+            <div class="chip-row" id="nutriProfiles">
+              <button class="chip chip--toggle" data-np="low">Low</button>
+              <button class="chip chip--toggle active" data-np="medium">Medium</button>
+              <button class="chip chip--toggle" data-np="high">High</button>
+            </div>
+            <div class="row-inline">
+              <button id="nutriSave" class="btn small primary">Save</button>
+              <button id="nutriBack" class="btn small">Back to Today</button>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-top:10px;">
+            <div class="field">
+              <label>Protein (g)</label>
+              <input id="np" type="number" step="1" />
+            </div>
+            <div class="field">
+              <label>Carbs (g)</label>
+              <input id="nc" type="number" step="1" />
+            </div>
+            <div class="field">
+              <label>Fat (g)</label>
+              <input id="nf" type="number" step="1" />
+            </div>
+          </div>
+
+          <div class="calbar calbar--lg" style="margin-top:12px;">
+            <div class="calbar__fill" id="nutriCalFill" style="width:40%"></div>
+            <div class="calbar__label" id="nutriCalLabel">— kcal</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-recovery" class="view card hidden">
+        <h3>Recovery</h3>
+        <p>Sleep, steps, HRV, and guidelines.</p>
+      </section>
+
+      <section id="view-settings" class="view card hidden">
+        <h3>Settings</h3>
+        <p>Profile, preferences, and integrations.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox hidden">
+    <img id="lightboxImg" alt="">
+    <div id="lightboxMeta"></div>
+    <div class="actions">
+      <button id="lbDelete" class="btn danger">Delete</button>
+      <button id="lbDownload" class="btn">Download</button>
+      <button id="lbClose" class="btn ghost">Close</button>
+    </div>
+  </div>
+
+  <!-- Public env injection (also mirrors to localStorage for file:// testing) -->
+  <script>
+    window.NEXT_PUBLIC_SUPABASE_URL = 'https://uhkhhkcqgnxfkxbvywns.supabase.co';
+    window.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVoa2hoa2NxZ254Zmt4YnZ5d25zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUxMjUzMDUsImV4cCI6MjA3MDcwMTMwNX0.NEROX76ltLP-uKXAX48fEf0Gnzy6Sml_HHj9Yt6EHwQ';
+    try{
+      localStorage.setItem('NEXT_PUBLIC_SUPABASE_URL', window.NEXT_PUBLIC_SUPABASE_URL);
+      localStorage.setItem('NEXT_PUBLIC_SUPABASE_ANON_KEY', window.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    }catch(e){}
+  </script>
+
+  <script src="./app.js"></script>
+</body>
+</html>
